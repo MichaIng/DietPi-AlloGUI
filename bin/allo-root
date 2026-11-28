@@ -1,0 +1,270 @@
+#!/bin/bash
+{
+	#////////////////////////////////////
+	# Allo GUI root helper
+	#
+	#////////////////////////////////////
+	#
+	# Info:
+	# - Location: /opt/allo/bin/allo-root
+	# - Runs all commands of the Allo GUI which require root permissions.
+	# - All input is validated against a list of allowed values or a strict pattern,
+	#   so that the web application user needs to be permitted to run this script via sudo only.
+	#
+	# Usage:
+	# - allo-root service enable|disable|restart <unit>
+	# - allo-root mpd-get
+	# - allo-root mpd-format native|<rate> <bits>
+	# - allo-root mpd-soxr off|<quality>
+	# - allo-root shairport-rate <rate>
+	# - allo-root shairport-bits <bits>
+	# - allo-root squeezelite-format <bits> disabled|<dsd_format>
+	# - allo-root wifi-get
+	# - allo-root wifi-set <ssid> <passphrase>
+	# - allo-root soundcard <name>
+	# - allo-root hostname <name>
+	# - allo-root swapfile <size>
+	# - allo-root governor <governor>
+	# - allo-root network dhcp
+	# - allo-root network static <address> [<gateway>] [<netmask>] [<dns>]
+	# - allo-root mixer-store
+	# - allo-root dmesg
+	# - allo-root update
+	# - allo-root reboot|poweroff
+	#////////////////////////////////////
+
+	export LC_ALL='C'
+
+	Abort()
+	{
+		echo "[ERROR] allo-root: $*" >&2
+		exit 1
+	}
+
+	# Network interface with the default route
+	Iface()
+	{
+		local i words
+		read -ra words < <(ip r l 0/0)
+		for (( i=0; i<${#words[@]}; i++ ))
+		do
+			[[ ${words[i]} == 'dev' && ${words[i+1]} ]] && { iface=${words[i+1]}; return 0; }
+		done
+		Abort 'No network interface with default route found'
+	}
+
+	IPv4(){ [[ $1 =~ ^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$ ]]; }
+
+	# $1: regex of the setting at the start of the line, $2: new line, $3: file
+	# - Replace the first line with the setting, preferring an active over a commented one, else append the new line.
+	# - Pure Bash to not interpret any special characters of the new line.
+	Set_Line()
+	{
+		[[ -f $3 ]] || Abort "$3 does not exist"
+		local line lines=() i=0 active='' commented=''
+		while IFS= read -r line || [[ $line ]]
+		do
+			if [[ ! $active && $line =~ ^[[:blank:]]*$1 ]]
+			then
+				active=$i
+
+			elif [[ ! $commented && $line =~ ^[[:blank:]#]*$1 ]]
+			then
+				commented=$i
+			fi
+			lines+=("$line")
+			(( i++ ))
+		done < "$3"
+		i=${active:-$commented}
+		if [[ $i ]]
+		then
+			lines[i]=$2
+		else
+			lines+=("$2")
+		fi
+		printf '%s\n' "${lines[@]}" > "$3"
+	}
+
+	(( $UID )) && Abort 'This script must be executed as root'
+
+	case $1 in
+		'service')
+			(( $# == 3 )) && [[ $2 =~ ^(enable|disable|restart)$ && $3 =~ ^(mpd|roonbridge|gmediarender|netdata|squeezelite|shairport-sync|networkaudiod|hostapd)$ ]] || Abort 'Invalid service command'
+			case $2 in
+				'enable') systemctl unmask "$3" && systemctl enable --now "$3";;
+				'disable') systemctl disable --now "$3";;
+				'restart') systemctl restart "$3";;
+			esac
+		;;
+
+		'mpd-get')
+			(( $# == 1 )) || Abort 'Invalid mpd-get command'
+			grep -E '^(format|samplerate_converter)[[:blank:]]' /etc/mpd.conf
+			:
+		;;
+
+		'mpd-format')
+			if (( $# == 2 )) && [[ $2 == 'native' ]]
+			then
+				sed -i '/^format "/c\#format "0:0:2"' /etc/mpd.conf
+
+			elif (( $# == 3 )) && [[ $2 =~ ^(44100|48000|64000|88200|96000|176400|192000|352800|384000)$ && $3 =~ ^(16|24|32)$ ]]
+			then
+				sed -Ei "/^#?format \"/c\format \"$2:$3:2\"" /etc/mpd.conf
+			else
+				Abort 'Invalid mpd-format command'
+			fi
+		;;
+
+		'mpd-soxr')
+			if (( $# == 2 )) && [[ $2 == 'off' ]]
+			then
+				sed -i '/samplerate_converter[[:blank:]]/d' /etc/mpd.conf
+
+			elif (( $# == 2 )) && [[ $2 =~ ^(very\ high|high|medium|low|quick)$ ]]
+			then
+				Set_Line 'samplerate_converter[[:blank:]]' "samplerate_converter \"soxr $2\"" /etc/mpd.conf
+			else
+				Abort 'Invalid mpd-soxr command'
+			fi
+		;;
+
+		'shairport-rate')
+			(( $# == 2 )) && [[ $2 =~ ^(44100|48000|88200|96000|176400|192000|352800|384000)$ ]] || Abort 'Invalid shairport-rate command'
+			sed -i "/output_rate /c\output_rate = $2;" /usr/local/etc/shairport-sync.conf
+		;;
+
+		'shairport-bits')
+			(( $# == 2 )) && [[ $2 =~ ^(16|24|24_3LE|24_3BE|32)$ ]] || Abort 'Invalid shairport-bits command'
+			sed -i "/output_format /c\output_format = \"S$2\";" /usr/local/etc/shairport-sync.conf
+		;;
+
+		'squeezelite-format')
+			(( $# == 3 )) && [[ $2 =~ ^(16|24|24_3|32)$ && $3 =~ ^(disabled|u8|u16le|u16be|u32le|u32be|dop)$ ]] || Abort 'Invalid squeezelite-format command'
+			# Replace sample format and DSD options, but preserve all other command-line arguments
+			args=
+			[[ -f '/etc/default/squeezelite' ]] && args=$(sed -n "/^[[:blank:]]*ARGS=/{s/^[^=]*=//;s/^['\"]//;s/['\"]$//p;q}" /etc/default/squeezelite)
+			[[ $args ]] || args='-W -C 5 -n DietPi-Squeezelite'
+			args=$(sed -E 's/(^|[[:blank:]])-[aD][[:blank:]]+[^[:blank:]]+//g' <<< "$args")
+			args+=" -a 4096:8096:$2:0"
+			[[ $3 == 'disabled' ]] || args+=" -D :$3"
+			Set_Line 'ARGS=' "ARGS='${args# }'" /etc/default/squeezelite
+		;;
+
+		'wifi-get')
+			(( $# == 1 )) || Abort 'Invalid wifi-get command'
+			[[ -f '/etc/hostapd/hostapd.conf' ]] || exit 0
+			grep -E '^(ssid|wpa_passphrase)=' /etc/hostapd/hostapd.conf
+			:
+		;;
+
+		'wifi-set')
+			# SSID: 1-32 bytes without control characters, WPA passphrase: 8-63 printable ASCII characters
+			(( $# == 3 )) && [[ $2 =~ ^[^[:cntrl:]]{1,32}$ && $3 =~ ^[\ -~]{8,63}$ ]] || Abort 'Invalid wifi-set command'
+			[[ -f '/etc/hostapd/hostapd.conf' ]] || Abort 'WiFi hotspot is not installed'
+			Set_Line 'ssid=' "ssid=$2" /etc/hostapd/hostapd.conf
+			Set_Line 'wpa_passphrase=' "wpa_passphrase=$3" /etc/hostapd/hostapd.conf
+		;;
+
+		'soundcard')
+			(( $# == 2 )) && [[ $2 =~ ^(none|usb-dac|usb-dac-1\.1|rpi-bcm2835-(auto|3\.5mm|hdmi)|snd-soc-allo-piano-dac(-plus)?|allo-cheapo-(analogue|optical)|allo-(boss-dac|piano-dac|piano-dac-plus)-pcm512x-audio|allo-(boss2|katana)-dac-audio|allo-digione)$ ]] || Abort 'Invalid soundcard command'
+			/boot/dietpi/func/dietpi-set_hardware soundcard "$2"
+		;;
+
+		'hostname')
+			(( $# == 2 )) && [[ $2 =~ ^[[:alnum:]][[:alnum:].-]{0,251}[[:alnum:]]$ ]] || Abort 'Invalid hostname command'
+			/boot/dietpi/func/change_hostname "$2"
+		;;
+
+		'swapfile')
+			(( $# == 2 )) && [[ $2 =~ ^[0-9]{1,7}$ ]] || Abort 'Invalid swapfile command'
+			/boot/dietpi/func/dietpi-set_swapfile "$2"
+		;;
+
+		'governor')
+			(( $# == 2 )) && [[ $2 =~ ^[a-z]+$ ]] || Abort 'Invalid governor command'
+			if [[ -f '/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors' ]]
+			then
+				[[ " $(</sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors) " == *" $2 "* ]] || Abort "CPU governor $2 is not available"
+			fi
+			Set_Line 'CONFIG_CPU_GOVERNOR=' "CONFIG_CPU_GOVERNOR=$2" /boot/dietpi.txt
+			/boot/dietpi/func/dietpi-set_cpu
+		;;
+
+		'network')
+			if (( $# == 2 )) && [[ $2 == 'dhcp' ]]
+			then
+				Iface
+				/boot/dietpi/dietpi-network apply "$iface" --dhcp --no-restart
+
+			elif (( $# >= 3 && $# <= 6 )) && [[ $2 == 'static' ]]
+			then
+				address=$3 gateway=$4 netmask=$5 dns=$6
+				IPv4 "$address" || Abort 'Invalid IP address'
+				[[ $gateway ]] && { IPv4 "$gateway" || Abort 'Invalid gateway'; }
+				read -ra adns <<< "${dns//,/ }"
+				for i in "${adns[@]}"
+				do
+					IPv4 "$i" || Abort 'Invalid DNS server'
+				done
+				dns=${adns[*]}
+				# Convert netmask to CIDR prefix length
+				if [[ $netmask ]]
+				then
+					IPv4 "$netmask" || Abort 'Invalid netmask'
+					cidr=0 end=0
+					for i in ${netmask//./ }
+					do
+						if (( $end ))
+						then
+							(( $i == 0 )) || Abort 'Invalid netmask'
+							continue
+						fi
+						case $i in
+							255) (( cidr += 8 ));;
+							254) (( cidr += 7 )); end=1;;
+							252) (( cidr += 6 )); end=1;;
+							248) (( cidr += 5 )); end=1;;
+							240) (( cidr += 4 )); end=1;;
+							224) (( cidr += 3 )); end=1;;
+							192) (( cidr += 2 )); end=1;;
+							128) (( cidr += 1 )); end=1;;
+							0) end=1;;
+							*) Abort 'Invalid netmask';;
+						esac
+					done
+					address+="/$cidr"
+				fi
+				Iface
+				/boot/dietpi/dietpi-network apply "$iface" --static --ip "$address" ${gateway:+--gateway "$gateway"} ${dns:+--dns "$dns"} --no-restart
+			else
+				Abort 'Invalid network command'
+			fi
+		;;
+
+		'mixer-store')
+			(( $# == 1 )) || Abort 'Invalid mixer-store command'
+			alsactl store
+		;;
+
+		'dmesg')
+			(( $# == 1 )) || Abort 'Invalid dmesg command'
+			dmesg
+		;;
+
+		'update')
+			(( $# == 1 )) || Abort 'Invalid update command'
+			# Run as transient unit, as DietPi-Update stops all services, including PHP-FPM with this process
+			systemd-run -q --collect --unit='allo-dietpi-update' /boot/dietpi/dietpi-update 1 || exit
+			while systemctl -q is-active allo-dietpi-update; do sleep 1; done
+		;;
+
+		'reboot'|'poweroff')
+			(( $# == 1 )) || Abort "Invalid $1 command"
+			systemctl start "$1.target"
+		;;
+
+		*) Abort 'Invalid command';;
+	esac
+	exit
+}

@@ -105,8 +105,8 @@
                                 <div class="panel-body">
                                  <ul>
                                       <li><label>Status :</label><span <?php echo ($wifiStatus=='active')?'class="green-text"':'class="red-text"'?>><?php echo $wifiStatus; ?></span></li>
-                                      <li><label>SSID :</label><span><?php echo $currentSSID ; ?></span></li>
-                                      <li><label>KEY :</label><span><?php echo $currentPasskey ; ?></span></li>
+                                      <li><label>SSID :</label><span>{{ $currentSSID }}</span></li>
+                                      <li><label>KEY :</label><span>{{ $currentPasskey }}</span></li>
                                   </ul>
                                 </div>
                                 <div class="edit-option">

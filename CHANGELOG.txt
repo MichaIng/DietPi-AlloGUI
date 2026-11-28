@@ -1,3 +1,20 @@
+v15.1 (2026-11-28)
+- All commands which require root permissions are now executed via the new helper script "bin/allo-root". It accepts a fixed set of commands only and validates all their arguments.
+	The web application user hence needs to be permitted to run this script via sudo only.
+- Boss2 mixer controls are now read and set without root permissions. This requires the web application user to be member of the "audio" group.
+- Settings changes and system actions are now accepted via POST requests only.
+- Sessions and cache are now stored as files in the Allo GUI storage directory, instead of the APCu memory cache.
+- Debug mode is now disabled by default.
+- Squeezelite settings are now applied to its command-line arguments in /etc/default/squeezelite, instead of overwriting the start command in its systemd unit.
+	Other command-line arguments are preserved.
+- Changed MPD, Shairport Sync, Squeezelite and WiFi hotspot settings are now applied immediately by restarting the service.
+	The WiFi hotspot service is not restarted anymore when only opening its settings page.
+- The DietPi update from the system settings page now works. It runs as separate systemd unit, so that it is not interrupted when services are stopped during the update.
+- Changing the WiFi hotspot SSID does not overwrite the "ignore_broadcast_ssid" setting anymore.
+- The Boss2 mixer settings now detect all available mixer controls, not only the last one.
+- The downloaded sound card status now contains the complete output of all commands, and it is not written to a temporary file anymore.
+- Removed unused routes for swap file size and sound card changes.
+
 v15.0 (2025-11-29)
 - The minimum required PHP version has been raised to 7.4.
 - All PHP dependencies have been updated to the max possible version which still support PHP 7.4.
