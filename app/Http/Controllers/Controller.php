@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Bus\DispatchesJobs;
 use Illuminate\Foundation\Validation\ValidatesRequests;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 
@@ -36,15 +37,46 @@ class Controller extends BaseController
 
     /**
      * Run a command of the root helper. Every argument is passed as a single shell-escaped argument.
+     * - If the command fails, the request is aborted, and the error is shown on the previous page, or returned with status 422 to AJAX requests.
      *
      * @return array Output lines
      */
     protected function root(string ...$args): array
     {
         $output = [];
-        exec('sudo -n ' . escapeshellarg(base_path('bin/allo-root')) . ' ' . implode(' ', array_map('escapeshellarg', $args)), $output);
+        $status = 1;
+        exec($this->rootCommand($args) . ' 2>&1', $output, $status);
+        if ($status !== 0) {
+            // Show last non-empty output line without colour codes
+            $lines = array_filter(array_map(function (string $line): string {
+                return trim(preg_replace('/\e\[[0-9;]*m/', '', $line));
+            }, $output), 'strlen');
+            $error = 'Failed to apply settings: ' . (end($lines) ?: "Command \"$args[0]\" failed with exit code $status");
+            throw new HttpResponseException(request()->ajax() ? response($error, 422) : redirect()->back()->with(['custom_error' => $error]));
+        }
 
         return $output;
+    }
+
+    /**
+     * Run a read-only command of the root helper. Failures are ignored, to show the page with missing values instead.
+     *
+     * @return array Output lines
+     */
+    protected function rootRead(string ...$args): array
+    {
+        $output = [];
+        exec($this->rootCommand($args), $output);
+
+        return $output;
+    }
+
+    /**
+     * Get the sudo command line for the root helper with shell-escaped arguments
+     */
+    private function rootCommand(array $args): string
+    {
+        return 'sudo -n ' . escapeshellarg(base_path('bin/allo-root')) . ' ' . implode(' ', array_map('escapeshellarg', $args));
     }
 
     /**
@@ -95,7 +127,7 @@ class Controller extends BaseController
     protected function mpdConfig(): array
     {
         $config = ['frequency' => 'Native', 'bitDepth' => 'Native', 'soxrQuality' => ''];
-        foreach ($this->root('mpd-get') as $line) {
+        foreach ($this->rootRead('mpd-get') as $line) {
             if (preg_match('/^format\s+"(\d+):(\w+):/', $line, $match)) {
                 $config['frequency'] = $match[1];
                 $config['bitDepth'] = $match[2];
@@ -156,7 +188,7 @@ class Controller extends BaseController
     protected function wifiConfig(): array
     {
         $config = ['ssid' => '', 'passphrase' => ''];
-        foreach ($this->root('wifi-get') as $line) {
+        foreach ($this->rootRead('wifi-get') as $line) {
             if (strpos($line, 'ssid=') === 0) {
                 $config['ssid'] = substr($line, 5);
             } elseif (strpos($line, 'wpa_passphrase=') === 0) {

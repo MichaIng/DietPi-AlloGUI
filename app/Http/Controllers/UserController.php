@@ -269,7 +269,7 @@ class UserController extends Controller
         $output .= "\n\n---- APLAY INFO ----\n\n";
         $output .= $run("aplay -l");
         $output .= "\n\n---- DMESG INFO ----\n\n";
-        $output .= implode("\n", $this->root('dmesg'));
+        $output .= implode("\n", $this->rootRead('dmesg'));
         $output .= "\n\n\n--------------*******-----------\n\n";
 
         return response($output, 200, [
@@ -303,7 +303,7 @@ class UserController extends Controller
             $hw_param = "No Sound Cards";
         }
         $aplay = exec("aplay -l");
-        $dmesg = $this->root('dmesg');
+        $dmesg = $this->rootRead('dmesg');
         $dmesg = (string) end($dmesg);
 
         return view('frontend.status')->with(['ipLocal' => $ipLocal, 'current_date' => $current_date, 'status' => $status,'cpu_temp'=>$cpu_temp, 'cpu_usage'=>$cpu_usage,'total_memory'=>$total_memory,'free_memory'=>$free_memory,'memory_usage'=>$memory_usage, 'memory_usage_perc'=>$memory_usage_perc,'total_storage'=>$total_storage,'free_storage'=>$free_storage, 'storage_usage'=>$storage_usage,'storage_usage_perc'=>$storage_usage_perc,'alsaInfo'=>$alsaInfo,'lsusb'=>$lsusb,'lsusb_port'=>$lsusb_port, 'hw_param'=>$hw_param, 'aplay'=>$aplay, 'dmesg'=>$dmesg]);
@@ -359,14 +359,20 @@ class UserController extends Controller
             'HV_Enable' => [$this->param($request, 'hv_enable_val'), '-M -q'],
         ];
 
-        if ($soundcard !== '') {
+        $currentSoundcard = trim(exec("sed -n '/^CONFIG_SOUNDCARD=/{s/^[^=]*=//p;q}' /boot/dietpi.txt"));
+        $currentHost = trim(exec("cat /etc/hostname"));
+        $currentGovernor = trim(exec("sed -n '/^CONFIG_CPU_GOVERNOR=/{s/^[^=]*=//p;q}' /boot/dietpi.txt"));
+
+        if ($soundcard !== '' && $soundcard !== $currentSoundcard) {
             $this->root('soundcard', $soundcard);
         }
 
         if ($host === '') {
             return redirect('/user/system_settings')->with(['custom_message' => 'Please enter the hostname']);
         }
-        $this->root('hostname', $host);
+        if ($host !== $currentHost) {
+            $this->root('hostname', $host);
+        }
 
         if ($soundcard === 'allo-boss2-dac-audio') {
             $amixerCtrlList = $this->boss2Mixer()['controls'];
@@ -391,7 +397,7 @@ class UserController extends Controller
         if ($chag_sort !== '') {
             $this->root('swapfile', $chag_sort);
         }
-        if ($cpuGovernor !== '') {
+        if ($cpuGovernor !== '' && $cpuGovernor !== $currentGovernor) {
             $this->root('governor', $cpuGovernor);
         }
         if ($ip === 'dhcp') {

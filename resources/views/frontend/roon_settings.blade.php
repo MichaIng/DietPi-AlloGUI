@@ -11,6 +11,12 @@
             <span>{{ Session::get('custom_message') }}</span>
             </div>
         @endif
+        @if(Session::has('custom_error'))
+            <div class="alert alert-danger" role="alert">
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">×</span></button>
+            <span>{{ Session::get('custom_error') }}</span>
+            </div>
+        @endif
         <div class="cont">
             <div class="col-md-12 col-sm-12 col-xs-12 page-main-heading">
                 <div class="col-md-6 col-sm-6 col-xs-12 heading">
