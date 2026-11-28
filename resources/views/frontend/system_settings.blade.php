@@ -11,6 +11,12 @@
             <span>{!! Session::get('custom_message') !!}</span>
         </div>
         @endif
+        @if(Session::has('custom_error'))
+        <div class="alert alert-danger" role="alert">
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">×</span></button>
+            <span>{{ Session::get('custom_error') }}</span>
+        </div>
+        @endif
         <div class="alert alert-success" id = "alertSuccess" style = "display:none">
             <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">×</span></button>
             <strong>Success!</strong> DietPi version successfully updated. A system reboot is required to finish the update, please reboot the system.
@@ -1143,6 +1149,13 @@
                 data:{
                     "_token": "{{ csrf_token() }}"
                 },
+                error: function(xhr) {
+                    // Failed root helper command, while other errors are expected when services are stopped, the system reboots or powers off
+                    if(xhr.status == 422) {
+                        $('#overlay').hide();
+                        window.alert(xhr.responseText);
+                    }
+                },
 
                 success: function(resp) {
                     //if(data == 1) {
@@ -1164,6 +1177,13 @@
                 data:{
                     "_token": "{{ csrf_token() }}"
                 },
+                error: function(xhr) {
+                    // Failed root helper command, while other errors are expected when services are stopped, the system reboots or powers off
+                    if(xhr.status == 422) {
+                        $('#overlay').hide();
+                        window.alert(xhr.responseText);
+                    }
+                },
                 success: function(data) {
 
                     $('#overlay').hide();
@@ -1183,6 +1203,13 @@
                 url: "{{url ('/user/power')}}",
                 data:{
                     "_token": "{{ csrf_token() }}"
+                },
+                error: function(xhr) {
+                    // Failed root helper command, while other errors are expected when services are stopped, the system reboots or powers off
+                    if(xhr.status == 422) {
+                        $('#overlay').hide();
+                        window.alert(xhr.responseText);
+                    }
                 },
                 success: function(data) {
                     if(data == 1) {

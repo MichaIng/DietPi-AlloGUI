@@ -11,6 +11,12 @@
                 <span>{{ Session::get('custom_message') }}</span>
             </div>
         @endif
+        @if(Session::has('custom_error'))
+            <div class="alert alert-danger" role="alert">
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">×</span></button>
+                <span>{{ Session::get('custom_error') }}</span>
+            </div>
+        @endif
         <div class="cont">
             <div class="col-md-12 col-sm-12 col-xs-12 page-main-heading">
                 <div class="col-md-6 col-sm-6 col-xs-12 heading">
@@ -147,7 +153,7 @@
                                                     <label>Wifi SSID :</label>
                                                 </div>
                                                 <div class="col-md-6 col-sm-4 col-xs-12 right-input">
-                                                    <input type="text" class="form-control" id="ssid" name="wifiSsid" value="<?php if(isset($currentSSID) && !empty($currentSSID)) { echo $currentSSID; } ?>">
+                                                    <input type="text" class="form-control" id="ssid" name="wifiSsid" value="<?php if(isset($currentSSID) && !empty($currentSSID)) { echo e($currentSSID); } ?>">
                                                 </div>
                                                 <div class="col-md-2 col-sm-2 col-xs-12">
                                                     <div class="naoTooltip-wrap">
@@ -180,7 +186,7 @@
                                                     <label>Passkey :</label>
                                                 </div>
                                                 <div class="col-md-6 col-sm-4 col-xs-12 right-input">
-                                                    <input type="text" class="form-control" id="passkey" name="wifiPasskey" value="<?php if(isset($currentPasskey) && !empty($currentPasskey)) { echo $currentPasskey; } ?>">
+                                                    <input type="text" class="form-control" id="passkey" name="wifiPasskey" value="<?php if(isset($currentPasskey) && !empty($currentPasskey)) { echo e($currentPasskey); } ?>">
                                                 </div>
                                                 <div class="col-md-2 col-sm-2 col-xs-12">
                                                     <div class="naoTooltip-wrap">

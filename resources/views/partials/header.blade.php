@@ -5,7 +5,7 @@
                 <div class="col-md-5 col-sm-12 col-xs-12 header-left">
                     <a href="{{url('/')}}" class="col-md-4 col-sm-12 col-xs-12 logo"><img src="{{ asset('img/white-logo.png') }}" class="img-responsive"></a>
                     Allo Web Interface
-                    <p><?php echo exec("TERM=linux; . /boot/dietpi/.hw_model; echo \$G_HW_MODEL_NAME"); ?></p>
+                    <p><?php echo exec(". /boot/dietpi/.hw_model; echo \$G_HW_MODEL_NAME"); ?></p>
                     <div class="date"><span class="glyphicon glyphicon-calendar" aria-hidden="true">&nbsp;</span><?php echo "$current_date"; ?></div>
                 </div>
                 <div class="col-md-7 col-sm-12 col-xs-12 header-right">
