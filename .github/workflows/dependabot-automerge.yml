@@ -8,19 +8,20 @@ permissions:
 
 jobs:
   dependabot:
-    runs-on: ubuntu-24.04
-    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-26.04
+    # PR and last committer is dependabot
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
     steps:
       - uses: dependabot/fetch-metadata@v3
         id: metadata
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
 
-      - run: gh pr review --approve '${{ github.event.pull_request.html_url }}'
+      - run: gh pr review --approve "${GITHUB_REF_NAME%/merge}" -R "$GITHUB_REPOSITORY"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
 
-      - run: gh pr merge --auto --squash '${{ github.event.pull_request.html_url }}'
+      - run: gh pr merge --auto --squash "${GITHUB_REF_NAME%/merge}" -R "$GITHUB_REPOSITORY"
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
