@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'laravel/laravel',
-        'pretty_version' => 'dev-dependabot/composer/symfony/http-foundation-5.4.54',
-        'version' => 'dev-dependabot/composer/symfony/http-foundation-5.4.54',
-        'reference' => '79355d9371a004c835506003b737952cd994cf71',
+        'pretty_version' => 'dev-dependabot/composer/symfony/routing-5.4.57',
+        'version' => 'dev-dependabot/composer/symfony/routing-5.4.57',
+        'reference' => '9edd665eab2cd1c1d0523c442badded73c8e6876',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -296,9 +296,9 @@
             'dev_requirement' => false,
         ),
         'laravel/laravel' => array(
-            'pretty_version' => 'dev-dependabot/composer/symfony/http-foundation-5.4.54',
-            'version' => 'dev-dependabot/composer/symfony/http-foundation-5.4.54',
-            'reference' => '79355d9371a004c835506003b737952cd994cf71',
+            'pretty_version' => 'dev-dependabot/composer/symfony/routing-5.4.57',
+            'version' => 'dev-dependabot/composer/symfony/routing-5.4.57',
+            'reference' => '9edd665eab2cd1c1d0523c442badded73c8e6876',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
@@ -705,9 +705,9 @@
             'dev_requirement' => false,
         ),
         'symfony/routing' => array(
-            'pretty_version' => 'v5.4.53',
-            'version' => '5.4.53.0',
-            'reference' => 'f4ca0c533854c26e3b27e981da760807f89e1a42',
+            'pretty_version' => 'v5.4.57',
+            'version' => '5.4.57.0',
+            'reference' => 'd50e40335c12dbf1622ae143589e8f4f31b47b8c',
             'type' => 'library',
             'install_path' => __DIR__ . '/../symfony/routing',
             'aliases' => array(),
