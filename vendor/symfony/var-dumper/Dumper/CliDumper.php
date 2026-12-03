@@ -42,7 +42,7 @@ class CliDumper extends AbstractDumper
         'index' => '38;5;38',
     ];
 
-    protected static $controlCharsRx = '/[\x00-\x1F\x7F]+/';
+    protected static $controlCharsRx = '/(?:[\x00-\x1F\x7F]|\xC2[\x80-\x9F])+/';
     protected static $controlCharsMap = [
         "\t" => '\t',
         "\n" => '\n',
@@ -420,7 +420,8 @@ class CliDumper extends AbstractDumper
                             }
                         }
 
-                        $this->line .= $bin.$this->style($style, $key[1], $attr).($attr['separator'] ?? ': ');
+                        $separator = $attr['separator'] ?? ': ';
+                        $this->line .= $bin.$this->style($style, $key[1], $attr).($this instanceof HtmlDumper ? htmlspecialchars($separator, \ENT_QUOTES, 'UTF-8') : $separator);
                     } else {
                         // This case should not happen
                         $this->line .= '-'.$bin.'"'.$this->style('private', $key, ['class' => '']).'": ';
